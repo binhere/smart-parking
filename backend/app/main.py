@@ -1,0 +1,31 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+
+from app.api.v1.routes_health import router as health_router
+from app.api.v1.routes_parking import router as parking_router
+from app.core.config import settings
+from app.db import models  # noqa: F401 - nap model de Base biet cac bang can tao
+from app.db.session import Base, engine
+from app.services.detector import plate_detector
+from app.services.storage import storage_service
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    # Khoi tao bang Postgres, bucket MinIO va nap san model ONNX khi bat server
+    Base.metadata.create_all(bind=engine)
+    storage_service.init_bucket_if_not_exists()
+    plate_detector.load()
+    yield
+
+
+app = FastAPI(
+    title=settings.APP_NAME,
+    version=settings.APP_VERSION,
+    lifespan=lifespan,
+)
+
+app.include_router(health_router)
+app.include_router(parking_router, prefix="/api/v1")

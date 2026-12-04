@@ -1,0 +1,11 @@
+# Dataset conversion (convert_to_yolo.py)
+pillow>=10.0.0
+pyyaml>=6.0.0
+
+# Training & evaluation (finetune.py, train.ipynb)
+# Note: ultralytics >= 8.4.0 is required for YOLO26 (yolo26n.pt)
+ultralytics>=8.4.0
+
+# ONNX export & simplification (train.ipynb)
+onnx>=1.16.0
+onnxslim>=0.1.31
