@@ -134,3 +134,7 @@ jobs:
             Write-Error "Smoke test FAILED: backend did not become healthy with version $env:EXPECTED_VERSION"
             exit 1
           }
+
+      - name: Clean up unused Docker images
+        shell: powershell
+        run: docker image prune -af
