@@ -10,15 +10,17 @@ from app.core.config import settings
 from app.db import models  # noqa: F401 - nap model de Base biet cac bang can tao
 from app.db.session import Base, engine
 from app.services.detector import plate_detector
+from app.services.ocr import plate_ocr
 from app.services.storage import storage_service
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    # Khoi tao bang Postgres, bucket MinIO va nap san model ONNX khi bat server
+    # Khoi tao bang Postgres, bucket MinIO va nap san model Detector + OCR khi bat server
     Base.metadata.create_all(bind=engine)
     storage_service.init_bucket_if_not_exists()
     plate_detector.load()
+    plate_ocr.load()
     yield
 
 

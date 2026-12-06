@@ -57,7 +57,9 @@ services:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
       MINIO_BUCKET: ${MINIO_BUCKET}
-      MODEL_PATH: /app/models/best.onnx
+      MODEL_PATH: /app/models/detector/best.onnx
+      OCR_DET_MODEL_DIR: /app/models/ocr/PP-OCRv6_tiny_det_onnx
+      OCR_REC_MODEL_DIR: /app/models/ocr/PP-OCRv6_tiny_rec_onnx
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
     ports:
       - "${BACKEND_PORT:-8000}:8000"

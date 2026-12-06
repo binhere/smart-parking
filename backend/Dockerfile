@@ -1,8 +1,16 @@
 FROM python:3.12-slim
 
-# Khong tao file .pyc thua va in log Python ngay lap tuc ra docker logs
+# Khong tao file .pyc thua, in log Python ngay lap tuc va tat check mang PaddleX
 ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1
+    PYTHONUNBUFFERED=1 \
+    PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK=True
+
+# Thu vien he thong toi thieu cho OpenCV / PaddleOCR tren Linux slim
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libgl1 \
+    libglib2.0-0 \
+    libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 

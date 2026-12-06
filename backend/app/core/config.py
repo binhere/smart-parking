@@ -26,9 +26,17 @@ class Settings(BaseSettings):
     MINIO_BUCKET: str = "parking-images"
     MINIO_SECURE: bool = False
 
-    # Model
-    MODEL_PATH: str = str(Path(__file__).resolve().parents[3] / "models" / "best.onnx")
+    # Model (Detector + OCR)
+    MODEL_PATH: str = str(Path(__file__).resolve().parents[3] / "models" / "detector" / "best.onnx")
     DETECTION_CONF_THRESHOLD: float = 0.4
+    OCR_DET_MODEL_NAME: str = "PP-OCRv6_tiny_det"
+    OCR_REC_MODEL_NAME: str = "PP-OCRv6_tiny_rec"
+    OCR_DET_MODEL_DIR: str = str(
+        Path(__file__).resolve().parents[3] / "models" / "ocr" / "PP-OCRv6_tiny_det_onnx"
+    )
+    OCR_REC_MODEL_DIR: str = str(
+        Path(__file__).resolve().parents[3] / "models" / "ocr" / "PP-OCRv6_tiny_rec_onnx"
+    )
 
     # CORS (danh sach origin duoc phep goi API, ngan cach bang dau phay)
     CORS_ORIGINS: str = "http://localhost:3000,http://127.0.0.1:3000"
