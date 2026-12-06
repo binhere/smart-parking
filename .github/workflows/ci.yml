@@ -5,10 +5,38 @@ on:
     branches: ["main"]
 
 jobs:
-  # --- Nhanh 1: Backend ---
+  # --- 0. Phat hien thu muc nao thay doi ---
+  changes:
+    name: Detect Changed Services
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check changed paths
+        id: filter
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            backend:
+              - 'backend/**'
+              - 'docker-compose*.yml'
+              - '.github/workflows/ci.yml'
+            frontend:
+              - 'frontend/**'
+              - 'docker-compose*.yml'
+              - '.github/workflows/ci.yml'
+
+  # --- Nhanh 1: Backend (chi chay khi backend thay doi) ---
   backend-test:
     name: Backend — Lint & Pytest
     runs-on: ubuntu-latest
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
 
     steps:
       - name: Checkout repository
@@ -44,10 +72,12 @@ jobs:
       - name: Build backend Docker image
         run: docker build -t smart-parking-backend:ci ./backend
 
-  # --- Nhanh 2: Frontend (chay song song voi Backend) ---
+  # --- Nhanh 2: Frontend (chi chay khi frontend thay doi) ---
   frontend-test:
     name: Frontend — Unit Tests & Build
     runs-on: ubuntu-latest
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
 
     steps:
       - name: Checkout repository

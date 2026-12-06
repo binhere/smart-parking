@@ -1,8 +1,8 @@
 services:
   backend:
-    image: ghcr.io/binhere/smart-parking-backend:${IMAGE_TAG:-latest}
+    image: ghcr.io/binhere/smart-parking-backend:${BACKEND_IMAGE_TAG:-latest}
     environment:
-      APP_VERSION: ${APP_VERSION:-0.1.0}
+      APP_VERSION: ${BACKEND_APP_VERSION:-latest}
 
   frontend:
-    image: ghcr.io/binhere/smart-parking-frontend:${IMAGE_TAG:-latest}
+    image: ghcr.io/binhere/smart-parking-frontend:${FRONTEND_IMAGE_TAG:-latest}
