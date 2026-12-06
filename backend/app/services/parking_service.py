@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.db.models import ParkingRecord
 from app.schemas.parking import BBoxSchema, ParkingRecordResponse
 from app.services.detector import plate_detector
+from app.services.ocr import plate_ocr
 from app.services.storage import storage_service
 
 
@@ -47,7 +48,11 @@ def process_vehicle_image(
     if detection is None:
         raise PlateNotFoundError("No license plate detected in the uploaded image.")
 
-    # 2. Luu anh goc + anh crop bien so len MinIO voi ten duy nhat
+    # 2. Doc chu bien so bang PaddleOCR neu nguoi dung khong nhap tay
+    manual_plate = plate_number.strip() if plate_number and plate_number.strip() else None
+    resolved_plate = manual_plate or plate_ocr.read(detection.plate_image_bytes)
+
+    # 3. Luu anh goc + anh crop bien so len MinIO voi ten duy nhat
     file_id = uuid4().hex
     raw_key = f"raw/{file_id}.jpg"
     plate_key = f"plates/{file_id}.jpg"
@@ -55,10 +60,10 @@ def process_vehicle_image(
     storage_service.upload_bytes(image_bytes, raw_key, content_type=content_type)
     storage_service.upload_bytes(detection.plate_image_bytes, plate_key, content_type="image/jpeg")
 
-    # 3. Luu thong tin ban ghi vao PostgreSQL
+    # 4. Luu thong tin ban ghi vao PostgreSQL
     x1, y1, x2, y2 = detection.bbox
     record = ParkingRecord(
-        plate_number=plate_number,
+        plate_number=resolved_plate,
         confidence=detection.confidence,
         bbox_x1=x1,
         bbox_y1=y1,

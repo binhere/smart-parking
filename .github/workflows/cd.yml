@@ -175,7 +175,8 @@ jobs:
                 $res.status -eq "ok" -and
                 $res.database -eq "connected" -and
                 $res.storage -eq "connected" -and
-                $res.model -eq "loaded" -and
+                $res.detector -eq "loaded" -and
+                $res.ocr -eq "loaded" -and
                 $res.version -eq $env:EXPECTED_VERSION
               ) {
                 Write-Host "Backend smoke test PASSED:" ($res | ConvertTo-Json -Compress)

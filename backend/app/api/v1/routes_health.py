@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.db.session import get_db
 from app.services.detector import plate_detector
+from app.services.ocr import plate_ocr
 from app.services.storage import storage_service
 
 router = APIRouter(tags=["Health"])
@@ -24,7 +25,10 @@ def health_check(db: Session = Depends(get_db)) -> dict[str, str]:
         raise HTTPException(status_code=503, detail=f"MinIO connection failed: {exc}") from exc
 
     if not plate_detector.is_loaded:
-        raise HTTPException(status_code=503, detail="ONNX model is not loaded")
+        raise HTTPException(status_code=503, detail="Detector ONNX model is not loaded")
+
+    if not plate_ocr.is_loaded:
+        raise HTTPException(status_code=503, detail="OCR ONNX model is not loaded")
 
     return {
         "status": "ok",
@@ -32,5 +36,6 @@ def health_check(db: Session = Depends(get_db)) -> dict[str, str]:
         "version": settings.APP_VERSION,
         "database": "connected",
         "storage": "connected",
-        "model": "loaded",
+        "detector": "loaded",
+        "ocr": "loaded",
     }

@@ -238,7 +238,7 @@ export function GateMonitor() {
                       className="pointer-events-none absolute border-2 border-emerald-400 shadow-[0_0_0_1px_rgba(0,0,0,0.6)]"
                     >
                       <span className="absolute -top-6 left-0 whitespace-nowrap rounded bg-emerald-500 px-1.5 py-0.5 font-mono text-[11px] font-bold text-white shadow-xs">
-                        PLATE {formatConfidence(activeRecord.confidence)}
+                        {activeRecord.plate_number || "PLATE"}
                       </span>
                     </div>
                   )}
@@ -287,7 +287,7 @@ export function GateMonitor() {
                 type="text"
                 value={plateNote}
                 onChange={(e) => setPlateNote(e.target.value)}
-                placeholder="Ghi chú biển số (tùy chọn, VD: 47-C1 056.44)"
+                placeholder="Ghi đè biển số thủ công (để trống để tự động OCR)"
                 className="h-10 flex-1 rounded-md border border-slate-300 bg-white px-3 font-mono text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
               />
 
@@ -316,7 +316,7 @@ export function GateMonitor() {
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-800">
-                  Biển Số Đã Cắt (MinIO)
+                  Ảnh Biển Số (MinIO)
                 </h2>
                 {activeRecord ? (
                   <span className="inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono text-xs font-medium text-emerald-700">
@@ -330,35 +330,43 @@ export function GateMonitor() {
                 )}
               </div>
 
-              <div className="flex min-h-[160px] items-center justify-center rounded-md border border-slate-200 bg-slate-100 p-4">
-                {activeRecord?.plate_image_url ? (
-                  <img
-                    src={activeRecord.plate_image_url}
-                    alt="Cropped license plate"
-                    className="max-h-[150px] rounded border border-slate-300 bg-white object-contain shadow-xs"
-                  />
-                ) : (
-                  <p className="font-mono text-xs text-slate-400">
-                    Chưa có ảnh biển số được cắt
-                  </p>
-                )}
+              {/* Bo cuc 2 cot: anh bien so ty le 4:3 ben trai + thong so OCR/Confidence ben phai */}
+              <div className="flex flex-col gap-4 rounded-md border border-slate-200 bg-slate-50 p-3 sm:flex-row sm:items-center">
+                <div className="flex h-32 w-36 shrink-0 items-center justify-center overflow-hidden rounded border border-slate-300 bg-slate-900 p-1.5">
+                  {activeRecord?.plate_image_url ? (
+                    <img
+                      src={activeRecord.plate_image_url}
+                      alt="Cropped license plate"
+                      className="h-full w-full object-contain"
+                    />
+                  ) : (
+                    <p className="text-center font-mono text-[11px] text-slate-400">
+                      Chưa có ảnh
+                    </p>
+                  )}
+                </div>
+
+                <div className="flex-1 space-y-3 font-mono">
+                  <div>
+                    <div className="text-[11px] text-slate-500">BIỂN SỐ (OCR)</div>
+                    <div className="mt-0.5 truncate text-2xl font-bold tracking-wider text-slate-900">
+                      {activeRecord
+                        ? activeRecord.plate_number || "Không đọc được"
+                        : "—"}
+                    </div>
+                  </div>
+                  <div className="flex items-baseline gap-2">
+                    <span className="text-[11px] text-slate-500">ĐỘ TIN CẬY:</span>
+                    <span className="text-base font-bold text-emerald-600">
+                      {activeRecord ? formatConfidence(activeRecord.confidence) : "—"}
+                    </span>
+                  </div>
+                </div>
               </div>
 
               {/* Metadata Grid */}
-              <dl className="grid grid-cols-2 gap-3 font-mono text-xs">
+              <dl className="grid grid-cols-1 gap-3 font-mono text-xs">
                 <div className="rounded border border-slate-200 bg-slate-50 p-3">
-                  <dt className="text-slate-500">ĐỘ TIN CẬY</dt>
-                  <dd className="mt-1 text-lg font-bold text-emerald-600">
-                    {activeRecord ? formatConfidence(activeRecord.confidence) : "—"}
-                  </dd>
-                </div>
-                <div className="rounded border border-slate-200 bg-slate-50 p-3">
-                  <dt className="text-slate-500">BIỂN SỐ (GHI CHÚ)</dt>
-                  <dd className="mt-1 truncate text-sm font-semibold text-slate-900">
-                    {activeRecord?.plate_number || "Chưa OCR"}
-                  </dd>
-                </div>
-                <div className="col-span-2 rounded border border-slate-200 bg-slate-50 p-3">
                   <dt className="text-slate-500">TỌA ĐỘ BBOX (PIXEL)</dt>
                   <dd className="mt-1 text-slate-800">
                     {activeRecord
@@ -366,7 +374,7 @@ export function GateMonitor() {
                       : "—"}
                   </dd>
                 </div>
-                <div className="col-span-2 rounded border border-slate-200 bg-slate-50 p-3">
+                <div className="rounded border border-slate-200 bg-slate-50 p-3">
                   <dt className="text-slate-500">THỜI GIAN GHI NHẬN</dt>
                   <dd className="mt-1 text-slate-800">
                     {activeRecord ? formatTimestamp(activeRecord.created_at) : "—"}
@@ -463,8 +471,8 @@ export function GateMonitor() {
                             <span className="text-xs text-slate-400">—</span>
                           )}
                         </td>
-                        <td className="px-3 py-2.5 font-mono text-xs text-slate-800">
-                          {rec.plate_number || <span className="text-slate-400">Chưa OCR</span>}
+                        <td className="px-3 py-2.5 font-mono text-xs font-semibold text-slate-900">
+                          {rec.plate_number || <span className="font-normal text-slate-400">—</span>}
                         </td>
                         <td className="px-3 py-2.5 font-mono text-xs font-semibold text-emerald-600">
                           {formatConfidence(rec.confidence)}
