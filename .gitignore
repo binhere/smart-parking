@@ -22,6 +22,8 @@ venv/
 # Node / Frontend
 node_modules/
 frontend/dist/
+frontend/.next/
+frontend/.env.local
 
 # IDE / OS / Personal notes
 .vscode/

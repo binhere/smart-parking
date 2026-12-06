@@ -11,11 +11,13 @@ permissions:
 
 env:
   REGISTRY: ghcr.io
-  IMAGE_NAME: ghcr.io/binhere/smart-parking-backend
+  BACKEND_IMAGE: ghcr.io/binhere/smart-parking-backend
+  FRONTEND_IMAGE: ghcr.io/binhere/smart-parking-frontend
 
 jobs:
-  lint-and-test:
-    name: Lint & Unit Tests (Backend)
+  # --- 1. Test song song Backend & Frontend ---
+  backend-test:
+    name: Backend — Lint & Pytest
     runs-on: ubuntu-latest
 
     steps:
@@ -40,10 +42,38 @@ jobs:
       - name: Run Pytest
         run: pytest backend -v
 
-  build-and-push:
-    name: Build & Push Docker Image (GHCR)
+  frontend-test:
+    name: Frontend — Unit Tests & Build
     runs-on: ubuntu-latest
-    needs: lint-and-test
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Run unit tests (node --test)
+        working-directory: frontend
+        run: npm test
+
+      - name: Run Next.js production build
+        working-directory: frontend
+        run: npm run build
+
+  # --- 2. Build & Push song song 2 Docker image len GHCR ---
+  build-push-backend:
+    name: Backend — Build & Push (GHCR)
+    runs-on: ubuntu-latest
+    needs: backend-test
     outputs:
       image_tag: ${{ steps.meta.outputs.tag }}
 
@@ -67,14 +97,43 @@ jobs:
       - name: Build and push backend image
         run: |
           TAG="${{ steps.meta.outputs.tag }}"
-          docker build -t "${IMAGE_NAME}:${TAG}" -t "${IMAGE_NAME}:latest" ./backend
-          docker push "${IMAGE_NAME}:${TAG}"
-          docker push "${IMAGE_NAME}:latest"
+          docker build -t "${BACKEND_IMAGE}:${TAG}" -t "${BACKEND_IMAGE}:latest" ./backend
+          docker push "${BACKEND_IMAGE}:${TAG}"
+          docker push "${BACKEND_IMAGE}:latest"
 
+  build-push-frontend:
+    name: Frontend — Build & Push (GHCR)
+    runs-on: ubuntu-latest
+    needs: frontend-test
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push frontend image
+        run: |
+          SHORT_SHA=$(echo "${GITHUB_SHA}" | cut -c1-7)
+          TAG="sha-${SHORT_SHA}"
+          docker build \
+            --build-arg NEXT_PUBLIC_API_URL=http://localhost:8000 \
+            -t "${FRONTEND_IMAGE}:${TAG}" \
+            -t "${FRONTEND_IMAGE}:latest" \
+            ./frontend
+          docker push "${FRONTEND_IMAGE}:${TAG}"
+          docker push "${FRONTEND_IMAGE}:latest"
+
+  # --- 3. Deploy ca Backend & Frontend ve may local ---
   deploy-local:
-    name: Deploy to Local Host (Self-hosted Runner)
+    name: Deploy Full-Stack to Local Host
     runs-on: self-hosted
-    needs: build-and-push
+    needs: [build-push-backend, build-push-frontend]
 
     steps:
       - name: Log in to GitHub Container Registry
@@ -84,11 +143,11 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Pull latest compose config & deploy container
+      - name: Pull latest compose config & deploy containers
         shell: powershell
         env:
-          IMAGE_TAG: ${{ needs.build-and-push.outputs.image_tag }}
-          APP_VERSION: ${{ needs.build-and-push.outputs.image_tag }}
+          IMAGE_TAG: ${{ needs.build-push-backend.outputs.image_tag }}
+          APP_VERSION: ${{ needs.build-push-backend.outputs.image_tag }}
         run: |
           Set-Location "D:\AI_CICD"
 
@@ -96,19 +155,19 @@ jobs:
           git pull --ff-only origin main
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-          Write-Host "=== 2. Pull & restart backend ($env:IMAGE_TAG) ==="
-          docker compose -f docker-compose.yml -f docker-compose.prod.yml pull backend
+          Write-Host "=== 2. Pull & restart backend + frontend ($env:IMAGE_TAG) ==="
+          docker compose -f docker-compose.yml -f docker-compose.prod.yml pull backend frontend
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
           docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --no-build
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Post-deploy Smoke Test (/health)
+      - name: Post-deploy Smoke Test (Backend + Frontend)
         shell: powershell
         env:
-          EXPECTED_VERSION: ${{ needs.build-and-push.outputs.image_tag }}
+          EXPECTED_VERSION: ${{ needs.build-push-backend.outputs.image_tag }}
         run: |
-          $ok = $false
+          $backendOk = $false
           for ($i = 1; $i -le 15; $i++) {
             try {
               $res = Invoke-RestMethod -Uri "http://localhost:8000/health" -TimeoutSec 3
@@ -119,19 +178,37 @@ jobs:
                 $res.model -eq "loaded" -and
                 $res.version -eq $env:EXPECTED_VERSION
               ) {
-                Write-Host "Smoke test PASSED:" ($res | ConvertTo-Json -Compress)
-                $ok = $true
+                Write-Host "Backend smoke test PASSED:" ($res | ConvertTo-Json -Compress)
+                $backendOk = $true
                 break
               }
-              Write-Host "Attempt $i/15 - waiting for $env:EXPECTED_VERSION, got:" ($res | ConvertTo-Json -Compress)
+              Write-Host "Attempt $i/15 - waiting for $env:EXPECTED_VERSION..."
             } catch {
               Write-Host "Attempt $i/15 - backend is starting..."
             }
             Start-Sleep -Seconds 2
           }
+          if (-not $backendOk) {
+            Write-Error "Backend smoke test FAILED!"
+            exit 1
+          }
 
-          if (-not $ok) {
-            Write-Error "Smoke test FAILED: backend did not become healthy with version $env:EXPECTED_VERSION"
+          $frontendOk = $false
+          for ($i = 1; $i -le 15; $i++) {
+            try {
+              $r = Invoke-WebRequest -Uri "http://localhost:3000" -TimeoutSec 3 -UseBasicParsing
+              if ($r.StatusCode -eq 200) {
+                Write-Host "Frontend smoke test PASSED: HTTP $($r.StatusCode)"
+                $frontendOk = $true
+                break
+              }
+            } catch {
+              Write-Host "Attempt $i/15 - frontend is starting..."
+            }
+            Start-Sleep -Seconds 2
+          }
+          if (-not $frontendOk) {
+            Write-Error "Frontend smoke test FAILED!"
             exit 1
           }
 
