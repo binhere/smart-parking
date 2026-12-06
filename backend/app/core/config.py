@@ -30,6 +30,13 @@ class Settings(BaseSettings):
     MODEL_PATH: str = str(Path(__file__).resolve().parents[3] / "models" / "best.onnx")
     DETECTION_CONF_THRESHOLD: float = 0.4
 
+    # CORS (danh sach origin duoc phep goi API, ngan cach bang dau phay)
+    CORS_ORIGINS: str = "http://localhost:3000,http://127.0.0.1:3000"
+
+    @property
+    def cors_origins_list(self) -> list[str]:
+        return [o.strip() for o in self.CORS_ORIGINS.split(",") if o.strip()]
+
     @property
     def DATABASE_URL(self) -> str:
         return (
