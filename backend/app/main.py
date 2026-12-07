@@ -8,6 +8,7 @@ from app.api.v1.routes_health import router as health_router
 from app.api.v1.routes_parking import router as parking_router
 from app.core.config import settings
 from app.db import models  # noqa: F401 - nap model de Base biet cac bang can tao
+from app.db.migrations import migrate_parking_records
 from app.db.session import Base, engine
 from app.services.detector import plate_detector
 from app.services.ocr import plate_ocr
@@ -16,7 +17,8 @@ from app.services.storage import storage_service
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    # Khoi tao bang Postgres, bucket MinIO va nap san model Detector + OCR khi bat server
+    # Nang cap bang cu (neu co), tao bang moi, tao bucket MinIO va nap Detector + OCR
+    migrate_parking_records(engine)
     Base.metadata.create_all(bind=engine)
     storage_service.init_bucket_if_not_exists()
     plate_detector.load()

@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel
 
@@ -13,10 +14,23 @@ class BBoxSchema(BaseModel):
 class ParkingRecordResponse(BaseModel):
     id: int
     plate_number: str | None
-    confidence: float
-    bbox: BBoxSchema
-    raw_image_key: str
-    plate_image_key: str | None
-    raw_image_url: str
-    plate_image_url: str | None
-    created_at: datetime
+    status: Literal["ENTRY", "EXIT"]
+
+    # Luc vao (ENTRY)
+    entry_confidence: float
+    entry_bbox: BBoxSchema
+    entry_raw_key: str
+    entry_plate_key: str | None
+    entry_raw_url: str
+    entry_plate_url: str | None
+    entry_at: datetime
+
+    # Luc ra (EXIT) — du 4 link anh + exit_confidence + exit_bbox de bao ve doi chieu
+    exit_confidence: float | None = None
+    exit_bbox: BBoxSchema | None = None
+    exit_raw_key: str | None = None
+    exit_plate_key: str | None = None
+    exit_raw_url: str | None = None
+    exit_plate_url: str | None = None
+    exit_at: datetime | None = None
+    duration_minutes: int | None = None

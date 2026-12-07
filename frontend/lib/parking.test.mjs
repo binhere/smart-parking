@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 import {
   buildApiUrl,
   formatConfidence,
+  formatDuration,
   toOverlayBoxPercent,
   validateImageFile,
 } from "./parking.mjs";
@@ -11,8 +12,8 @@ import {
 describe("buildApiUrl", () => {
   it("joins base URL and path without duplicate slashes", () => {
     assert.equal(
-      buildApiUrl("http://localhost:8000/", "/api/v1/parking/detect"),
-      "http://localhost:8000/api/v1/parking/detect",
+      buildApiUrl("http://localhost:8000/", "/api/v1/parking/entry"),
+      "http://localhost:8000/api/v1/parking/entry",
     );
     assert.equal(
       buildApiUrl("http://localhost:8000", "health"),
@@ -32,6 +33,16 @@ describe("formatConfidence", () => {
     assert.equal(formatConfidence(1.5), "100.0%");
     assert.equal(formatConfidence(-0.2), "0.0%");
     assert.equal(formatConfidence(NaN), "0.0%");
+  });
+});
+
+describe("formatDuration", () => {
+  it("formats parking durations in Vietnamese", () => {
+    assert.equal(formatDuration(null), "—");
+    assert.equal(formatDuration(0), "< 1 phút");
+    assert.equal(formatDuration(45), "45 phút");
+    assert.equal(formatDuration(60), "1 giờ");
+    assert.equal(formatDuration(125), "2 giờ 5 phút");
   });
 });
 
