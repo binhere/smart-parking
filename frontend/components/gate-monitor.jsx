@@ -112,14 +112,14 @@ function RecordDetailPanel({ record }) {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-0 lg:divide-x lg:divide-slate-200">
         {/* Cot 1: XE VAO (ENTRY) */}
-        <div className="space-y-3 rounded-md border border-slate-200 bg-slate-50 p-3">
+        <div className="space-y-3 lg:pr-5">
           <div className="flex items-center justify-between font-mono text-xs">
             <span className="font-semibold text-emerald-700">XE VÀO (ENTRY)</span>
             <span className="text-slate-500">{formatTimestamp(record.entry_at)}</span>
           </div>
-          <div className="flex min-h-[220px] items-center justify-center overflow-hidden rounded border border-slate-200 bg-slate-100">
+          <div className="flex min-h-[220px] items-center justify-center overflow-hidden rounded bg-slate-100">
             <AnnotatedImage
               src={record.entry_raw_url}
               alt={`Entry full #${record.id}`}
@@ -128,18 +128,14 @@ function RecordDetailPanel({ record }) {
               maxHeightClass="max-h-[240px]"
             />
           </div>
-          <div className="flex items-center gap-3">
-            <div className="flex h-20 w-28 shrink-0 items-center justify-center overflow-hidden rounded border border-slate-200 bg-slate-100 p-1">
-              {record.entry_plate_url ? (
-                <img
-                  src={record.entry_plate_url}
-                  alt="Entry plate crop"
-                  className="h-full w-full object-contain"
-                />
-              ) : (
-                <span className="font-mono text-[10px] text-slate-400">—</span>
-              )}
-            </div>
+          <div className="flex items-center gap-4 pt-1">
+            {record.entry_plate_url && (
+              <img
+                src={record.entry_plate_url}
+                alt="Entry plate crop"
+                className="h-16 w-24 shrink-0 rounded object-contain bg-slate-100"
+              />
+            )}
             <div className="flex-1 space-y-1 font-mono text-xs">
               <div className="text-slate-500">
                 Confidence:{" "}
@@ -151,7 +147,7 @@ function RecordDetailPanel({ record }) {
                 BBox: [{record.entry_bbox.x1}, {record.entry_bbox.y1}, {record.entry_bbox.x2},{" "}
                 {record.entry_bbox.y2}]
               </div>
-              <div className="flex gap-2 pt-1">
+              <div className="flex gap-3 pt-1">
                 <a
                   href={record.entry_raw_url}
                   target="_blank"
@@ -178,7 +174,7 @@ function RecordDetailPanel({ record }) {
         </div>
 
         {/* Cot 2: XE RA (EXIT) */}
-        <div className="space-y-3 rounded-md border border-slate-200 bg-slate-50 p-3">
+        <div className="space-y-3 border-t border-slate-200 pt-4 lg:border-t-0 lg:pt-0 lg:pl-5">
           <div className="flex items-center justify-between font-mono text-xs">
             <span className={`font-semibold ${isExit ? "text-blue-700" : "text-slate-400"}`}>
               XE RA (EXIT)
@@ -187,76 +183,71 @@ function RecordDetailPanel({ record }) {
               {isExit ? formatTimestamp(record.exit_at) : "Chưa ra khỏi bãi"}
             </span>
           </div>
-          <div className="flex min-h-[220px] items-center justify-center overflow-hidden rounded border border-dashed border-slate-300 bg-slate-100">
-            {isExit && record.exit_raw_url ? (
-              <AnnotatedImage
-                src={record.exit_raw_url}
-                alt={`Exit full #${record.id}`}
-                bbox={record.exit_bbox}
-                label={record.plate_number}
-                maxHeightClass="max-h-[240px]"
-              />
-            ) : (
-              <span className="px-4 text-center font-mono text-xs text-slate-500">
-                Xe đang gửi trong bãi — chưa có ảnh xe ra
-              </span>
-            )}
-          </div>
-          <div className="flex items-center gap-3">
-            <div className="flex h-20 w-28 shrink-0 items-center justify-center overflow-hidden rounded border border-slate-200 bg-slate-100 p-1">
-              {isExit && record.exit_plate_url ? (
-                <img
-                  src={record.exit_plate_url}
-                  alt="Exit plate crop"
-                  className="h-full w-full object-contain"
-                />
-              ) : (
-                <span className="font-mono text-[10px] text-slate-400">—</span>
-              )}
-            </div>
-            <div className="flex-1 space-y-1 font-mono text-xs">
-              <div className="text-slate-500">
-                Confidence:{" "}
-                <span className="font-semibold text-blue-600">
-                  {isExit && record.exit_confidence !== null
-                    ? formatConfidence(record.exit_confidence)
-                    : "—"}
-                </span>
+
+          {isExit && (
+            <>
+              <div className="flex min-h-[220px] items-center justify-center overflow-hidden rounded bg-slate-100">
+                {record.exit_raw_url && (
+                  <AnnotatedImage
+                    src={record.exit_raw_url}
+                    alt={`Exit full #${record.id}`}
+                    bbox={record.exit_bbox}
+                    label={record.plate_number}
+                    maxHeightClass="max-h-[240px]"
+                  />
+                )}
               </div>
-              <div className="text-slate-500">
-                BBox:{" "}
-                {isExit && record.exit_bbox
-                  ? `[${record.exit_bbox.x1}, ${record.exit_bbox.y1}, ${record.exit_bbox.x2}, ${record.exit_bbox.y2}]`
-                  : "—"}
-              </div>
-              {isExit && (
-                <div className="flex gap-2 pt-1">
-                  {record.exit_raw_url && (
-                    <a
-                      href={record.exit_raw_url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-blue-700 hover:underline"
-                    >
-                      <ExternalLink className="h-3 w-3" />
-                      Toàn cảnh
-                    </a>
-                  )}
-                  {record.exit_plate_url && (
-                    <a
-                      href={record.exit_plate_url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-blue-700 hover:underline"
-                    >
-                      <ExternalLink className="h-3 w-3" />
-                      Biển số
-                    </a>
-                  )}
+              <div className="flex items-center gap-4 pt-1">
+                {record.exit_plate_url && (
+                  <img
+                    src={record.exit_plate_url}
+                    alt="Exit plate crop"
+                    className="h-16 w-24 shrink-0 rounded object-contain bg-slate-100"
+                  />
+                )}
+                <div className="flex-1 space-y-1 font-mono text-xs">
+                  <div className="text-slate-500">
+                    Confidence:{" "}
+                    <span className="font-semibold text-blue-600">
+                      {record.exit_confidence !== null
+                        ? formatConfidence(record.exit_confidence)
+                        : "—"}
+                    </span>
+                  </div>
+                  <div className="text-slate-500">
+                    BBox:{" "}
+                    {record.exit_bbox
+                      ? `[${record.exit_bbox.x1}, ${record.exit_bbox.y1}, ${record.exit_bbox.x2}, ${record.exit_bbox.y2}]`
+                      : "—"}
+                  </div>
+                  <div className="flex gap-3 pt-1">
+                    {record.exit_raw_url && (
+                      <a
+                        href={record.exit_raw_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-blue-700 hover:underline"
+                      >
+                        <ExternalLink className="h-3 w-3" />
+                        Toàn cảnh
+                      </a>
+                    )}
+                    {record.exit_plate_url && (
+                      <a
+                        href={record.exit_plate_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-blue-700 hover:underline"
+                      >
+                        <ExternalLink className="h-3 w-3" />
+                        Biển số
+                      </a>
+                    )}
+                  </div>
                 </div>
-              )}
-            </div>
-          </div>
+              </div>
+            </>
+          )}
         </div>
       </div>
     </section>
@@ -280,7 +271,8 @@ export function GateMonitor() {
   const [records, setRecords] = useState([]);
   const [recordLimit, setRecordLimit] = useState(20);
   const [statusFilter, setStatusFilter] = useState(""); // "" | "ENTRY" | "EXIT"
-  const [plateSearch, setPlateSearch] = useState("");
+  const [plateInput, setPlateInput] = useState("");
+  const [appliedPlate, setAppliedPlate] = useState("");
   const [selectedHistory, setSelectedHistory] = useState(null);
 
   const [loadingRecords, setLoadingRecords] = useState(false);
@@ -306,7 +298,7 @@ export function GateMonitor() {
         const data = await fetchRecords(DEFAULT_API_URL, {
           limit: opts.limit ?? recordLimit,
           status: opts.status ?? statusFilter,
-          plate: opts.plate ?? plateSearch,
+          plate: opts.plate ?? appliedPlate,
         });
         setRecords(data);
         setSelectedHistory((prev) => {
@@ -323,7 +315,7 @@ export function GateMonitor() {
         setLoadingRecords(false);
       }
     },
-    [recordLimit, statusFilter, plateSearch],
+    [recordLimit, statusFilter, appliedPlate],
   );
 
   useEffect(() => {
@@ -771,12 +763,28 @@ export function GateMonitor() {
                     <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
                     <input
                       type="text"
-                      value={plateSearch}
-                      onChange={(e) => setPlateSearch(e.target.value)}
-                      placeholder="Tìm biển số..."
+                      value={plateInput}
+                      onChange={(e) => setPlateInput(e.target.value)}
+                      placeholder="Nhập biển số..."
                       className="h-8 w-40 rounded-md border border-slate-300 bg-white pr-2 pl-8 font-mono text-xs text-slate-800 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none"
                     />
                   </div>
+
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={loadingRecords}
+                    onClick={() => {
+                      if (plateInput === appliedPlate) {
+                        loadRecords({ plate: plateInput });
+                      } else {
+                        setAppliedPlate(plateInput);
+                      }
+                    }}
+                  >
+                    <Search className="h-3.5 w-3.5" />
+                    Tìm kiếm
+                  </Button>
 
                   <select
                     value={statusFilter}
