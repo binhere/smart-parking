@@ -18,6 +18,19 @@ export function formatConfidence(score) {
   return `${(clamped * 100).toFixed(1)}%`;
 }
 
+export function formatDuration(minutes) {
+  if (minutes === null || minutes === undefined || !Number.isFinite(Number(minutes))) {
+    return "—";
+  }
+  const total = Math.max(0, Math.round(Number(minutes)));
+  if (total === 0) return "< 1 phút";
+  const hours = Math.floor(total / 60);
+  const mins = total % 60;
+  if (hours === 0) return `${mins} phút`;
+  if (mins === 0) return `${hours} giờ`;
+  return `${hours} giờ ${mins} phút`;
+}
+
 export function toOverlayBoxPercent(bbox, imgWidth, imgHeight) {
   if (!bbox || !imgWidth || !imgHeight || imgWidth <= 0 || imgHeight <= 0) {
     return null;
@@ -78,8 +91,19 @@ export async function fetchHealth(baseUrl = DEFAULT_API_URL) {
   return res.json();
 }
 
-export async function fetchRecords(baseUrl = DEFAULT_API_URL, limit = 20) {
-  const res = await fetch(buildApiUrl(baseUrl, `/api/v1/parking/records?limit=${limit}`), {
+export async function fetchRecords(
+  baseUrl = DEFAULT_API_URL,
+  { limit = 20, status = "", plate = "" } = {},
+) {
+  const params = new URLSearchParams({ limit: String(limit) });
+  if (status === "ENTRY" || status === "EXIT") {
+    params.set("status", status);
+  }
+  if (plate && plate.trim()) {
+    params.set("plate", plate.trim());
+  }
+
+  const res = await fetch(buildApiUrl(baseUrl, `/api/v1/parking/records?${params.toString()}`), {
     cache: "no-store",
   });
   if (!res.ok) {
@@ -88,21 +112,27 @@ export async function fetchRecords(baseUrl = DEFAULT_API_URL, limit = 20) {
   return res.json();
 }
 
-export async function detectPlate(baseUrl = DEFAULT_API_URL, file, plateNumber = "") {
+export async function submitVehicleGate(
+  baseUrl = DEFAULT_API_URL,
+  mode = "ENTRY",
+  file,
+  plateNumber = "",
+) {
+  const endpoint = mode === "EXIT" ? "/api/v1/parking/exit" : "/api/v1/parking/entry";
   const formData = new FormData();
   formData.append("file", file);
   if (plateNumber && plateNumber.trim()) {
     formData.append("plate_number", plateNumber.trim());
   }
 
-  const res = await fetch(buildApiUrl(baseUrl, "/api/v1/parking/detect"), {
+  const res = await fetch(buildApiUrl(baseUrl, endpoint), {
     method: "POST",
     body: formData,
   });
 
   const payload = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(payload.detail || `Nhận diện thất bại (HTTP ${res.status})`);
+    throw new Error(payload.detail || `Xử lý thất bại (HTTP ${res.status})`);
   }
   return payload;
 }

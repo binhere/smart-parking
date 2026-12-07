@@ -96,57 +96,144 @@ def test_health_ok(client: TestClient) -> None:
     assert body["ocr"] == "loaded"
 
 
-def test_detect_plate_uses_ocr_when_no_manual_plate(client: TestClient) -> None:
+def test_entry_uses_ocr_when_no_manual_plate(client: TestClient) -> None:
     res = client.post(
-        "/api/v1/parking/detect",
+        "/api/v1/parking/entry",
         files={"file": ("bike.jpg", _make_dummy_jpeg_bytes(), "image/jpeg")},
     )
     assert res.status_code == 201
     body = res.json()
+    assert body["status"] == "ENTRY"
     assert body["plate_number"] == "59E121500"
-    assert body["confidence"] == 0.92
-    assert body["bbox"] == {"x1": 10, "y1": 20, "x2": 100, "y2": 80}
+    assert body["entry_confidence"] == 0.92
+    assert body["entry_bbox"] == {"x1": 10, "y1": 20, "x2": 100, "y2": 80}
+    assert body["exit_confidence"] is None
+    assert body["exit_bbox"] is None
+    assert body["entry_raw_key"].startswith("entry/raw/")
+    assert body["entry_plate_key"].startswith("entry/plates/")
+    assert body["entry_raw_url"].startswith("http://localhost:9000/parking-images/entry/raw/")
+    assert body["exit_raw_url"] is None
+    assert body["exit_plate_url"] is None
+    assert body["exit_at"] is None
     client.mock_ocr.read.assert_called_once()  # type: ignore[attr-defined]
     assert client.mock_storage.upload_bytes.call_count == 2  # type: ignore[attr-defined]
 
 
-def test_detect_plate_manual_override_skips_ocr(client: TestClient) -> None:
+def test_entry_manual_override_skips_ocr(client: TestClient) -> None:
     res = client.post(
-        "/api/v1/parking/detect",
+        "/api/v1/parking/entry",
         files={"file": ("bike.jpg", _make_dummy_jpeg_bytes(), "image/jpeg")},
-        data={"plate_number": "47-C1 056.44"},
+        data={"plate_number": "47C105644"},
     )
     assert res.status_code == 201
-    body = res.json()
-    assert body["plate_number"] == "47-C1 056.44"
+    assert res.json()["plate_number"] == "47C105644"
     client.mock_ocr.read.assert_not_called()  # type: ignore[attr-defined]
 
 
-def test_detect_rejects_non_image(client: TestClient) -> None:
+def test_entry_rejects_duplicate_active_vehicle(client: TestClient) -> None:
+    first = client.post(
+        "/api/v1/parking/entry",
+        files={"file": ("bike.jpg", _make_dummy_jpeg_bytes(), "image/jpeg")},
+    )
+    assert first.status_code == 201
+
+    second = client.post(
+        "/api/v1/parking/entry",
+        files={"file": ("bike.jpg", _make_dummy_jpeg_bytes(), "image/jpeg")},
+    )
+    assert second.status_code == 409
+
+
+def test_exit_matches_entry_and_returns_four_images(client: TestClient) -> None:
+    entry_res = client.post(
+        "/api/v1/parking/entry",
+        files={"file": ("in.jpg", _make_dummy_jpeg_bytes(), "image/jpeg")},
+    )
+    assert entry_res.status_code == 201
+    entry_id = entry_res.json()["id"]
+
+    exit_res = client.post(
+        "/api/v1/parking/exit",
+        files={"file": ("out.jpg", _make_dummy_jpeg_bytes(), "image/jpeg")},
+    )
+    assert exit_res.status_code == 200
+    body = exit_res.json()
+    assert body["id"] == entry_id
+    assert body["status"] == "EXIT"
+    assert body["exit_confidence"] == 0.92
+    assert body["exit_bbox"] == {"x1": 10, "y1": 20, "x2": 100, "y2": 80}
+    assert body["exit_at"] is not None
+    assert body["duration_minutes"] >= 0
+    # Du 4 anh de bao ve doi chieu
+    assert body["entry_raw_url"].startswith("http://localhost:9000/parking-images/entry/raw/")
+    assert body["entry_plate_url"].startswith("http://localhost:9000/parking-images/entry/plates/")
+    assert body["exit_raw_url"].startswith("http://localhost:9000/parking-images/exit/raw/")
+    assert body["exit_plate_url"].startswith("http://localhost:9000/parking-images/exit/plates/")
+
+    # Xe da EXIT co the gui lai ENTRY lan moi
+    reentry_res = client.post(
+        "/api/v1/parking/entry",
+        files={"file": ("in2.jpg", _make_dummy_jpeg_bytes(), "image/jpeg")},
+    )
+    assert reentry_res.status_code == 201
+    assert reentry_res.json()["id"] != entry_id
+
+
+def test_exit_returns_404_when_vehicle_not_inside(client: TestClient) -> None:
     res = client.post(
-        "/api/v1/parking/detect",
+        "/api/v1/parking/exit",
+        files={"file": ("out.jpg", _make_dummy_jpeg_bytes(), "image/jpeg")},
+    )
+    assert res.status_code == 404
+
+
+def test_entry_rejects_non_image(client: TestClient) -> None:
+    res = client.post(
+        "/api/v1/parking/entry",
         files={"file": ("note.txt", b"not an image", "text/plain")},
     )
     assert res.status_code == 400
 
 
-def test_detect_no_plate_found(client: TestClient) -> None:
+def test_entry_no_plate_found(client: TestClient) -> None:
     client.mock_detector.detect.return_value = None  # type: ignore[attr-defined]
     res = client.post(
-        "/api/v1/parking/detect",
+        "/api/v1/parking/entry",
         files={"file": ("empty.jpg", _make_dummy_jpeg_bytes(), "image/jpeg")},
     )
     assert res.status_code == 422
 
 
-def test_list_records_returns_saved_item(client: TestClient) -> None:
+def test_list_records_filters_by_status_and_plate(client: TestClient) -> None:
+    # Xe 1: ENTRY roi EXIT
     client.post(
-        "/api/v1/parking/detect",
-        files={"file": ("bike.jpg", _make_dummy_jpeg_bytes(), "image/jpeg")},
+        "/api/v1/parking/entry",
+        files={"file": ("in1.jpg", _make_dummy_jpeg_bytes(), "image/jpeg")},
+        data={"plate_number": "59E121500"},
     )
-    res = client.get("/api/v1/parking/records?limit=10")
-    assert res.status_code == 200
-    items = res.json()
-    assert len(items) == 1
-    assert items[0]["plate_number"] == "59E121500"
-    assert items[0]["confidence"] == 0.92
+    client.post(
+        "/api/v1/parking/exit",
+        files={"file": ("out1.jpg", _make_dummy_jpeg_bytes(), "image/jpeg")},
+        data={"plate_number": "59E121500"},
+    )
+    # Xe 2: chi ENTRY
+    client.post(
+        "/api/v1/parking/entry",
+        files={"file": ("in2.jpg", _make_dummy_jpeg_bytes(), "image/jpeg")},
+        data={"plate_number": "60B325220"},
+    )
+
+    all_items = client.get("/api/v1/parking/records?limit=10").json()
+    assert len(all_items) == 2
+
+    entry_only = client.get("/api/v1/parking/records?status=ENTRY").json()
+    assert len(entry_only) == 1
+    assert entry_only[0]["plate_number"] == "60B325220"
+
+    exit_only = client.get("/api/v1/parking/records?status=EXIT").json()
+    assert len(exit_only) == 1
+    assert exit_only[0]["plate_number"] == "59E121500"
+
+    by_plate = client.get("/api/v1/parking/records?plate=60b3").json()
+    assert len(by_plate) == 1
+    assert by_plate[0]["plate_number"] == "60B325220"
