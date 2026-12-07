@@ -67,35 +67,59 @@ function AnnotatedImage({ src, alt, bbox, label, maxHeightClass = "max-h-[320px]
   );
 }
 
-function ExitComparisonPanel({ record }) {
+function RecordDetailPanel({ record }) {
+  if (!record) {
+    return (
+      <section className="rounded-lg border border-slate-200 bg-white p-6 text-center font-mono text-xs text-slate-400 shadow-xs">
+        Chọn một dòng trong bảng bên dưới để xem chi tiết lượt xe vào / ra
+      </section>
+    );
+  }
+
+  const isExit = record.status === "EXIT";
+
   return (
-    <section className="rounded-lg border border-blue-200 bg-white p-4 shadow-xs">
+    <section
+      className={`rounded-lg border bg-white p-4 shadow-xs ${
+        isExit ? "border-blue-200" : "border-emerald-200"
+      }`}
+    >
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
         <div className="flex items-center gap-2">
-          <CheckCircle2 className="h-4 w-4 text-blue-600" />
+          <CheckCircle2
+            className={`h-4 w-4 ${isExit ? "text-blue-600" : "text-emerald-600"}`}
+          />
           <h3 className="text-sm font-semibold uppercase tracking-wider text-slate-800">
-            Đối Chiếu 4 Ảnh — Lượt #{record.id} ({record.plate_number || "—"})
+            Chi Tiết Lượt #{record.id} — {record.plate_number || "Chưa đọc được"}
           </h3>
         </div>
-        <div className="flex items-center gap-3 font-mono text-xs">
-          <span className="inline-flex items-center gap-1 rounded border border-blue-200 bg-blue-50 px-2 py-0.5 font-semibold text-blue-700">
-            <Clock className="h-3.5 w-3.5" />
-            Thời lượng: {formatDuration(record.duration_minutes)}
-          </span>
-          <span className="rounded border border-slate-200 bg-slate-100 px-2 py-0.5 font-semibold text-slate-700">
-            EXIT
-          </span>
+        <div className="flex items-center gap-2 font-mono text-xs">
+          {isExit ? (
+            <>
+              <span className="inline-flex items-center gap-1 rounded border border-blue-200 bg-blue-50 px-2 py-0.5 font-semibold text-blue-700">
+                <Clock className="h-3.5 w-3.5" />
+                Thời lượng: {formatDuration(record.duration_minutes)}
+              </span>
+              <span className="rounded border border-slate-200 bg-slate-100 px-2 py-0.5 font-semibold text-slate-700">
+                EXIT
+              </span>
+            </>
+          ) : (
+            <span className="rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-700">
+              ĐANG GỬI (ENTRY)
+            </span>
+          )}
         </div>
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        {/* Cot 1: Luc VAO (ENTRY) */}
+        {/* Cot 1: XE VAO (ENTRY) */}
         <div className="space-y-3 rounded-md border border-slate-200 bg-slate-50 p-3">
           <div className="flex items-center justify-between font-mono text-xs">
-            <span className="font-semibold text-emerald-700">LÚC VÀO (ENTRY)</span>
+            <span className="font-semibold text-emerald-700">XE VÀO (ENTRY)</span>
             <span className="text-slate-500">{formatTimestamp(record.entry_at)}</span>
           </div>
-          <div className="flex min-h-[220px] items-center justify-center overflow-hidden rounded border border-slate-300 bg-slate-900">
+          <div className="flex min-h-[220px] items-center justify-center overflow-hidden rounded border border-slate-200 bg-slate-100">
             <AnnotatedImage
               src={record.entry_raw_url}
               alt={`Entry full #${record.id}`}
@@ -105,7 +129,7 @@ function ExitComparisonPanel({ record }) {
             />
           </div>
           <div className="flex items-center gap-3">
-            <div className="flex h-20 w-28 shrink-0 items-center justify-center overflow-hidden rounded border border-slate-300 bg-slate-900 p-1">
+            <div className="flex h-20 w-28 shrink-0 items-center justify-center overflow-hidden rounded border border-slate-200 bg-slate-100 p-1">
               {record.entry_plate_url ? (
                 <img
                   src={record.entry_plate_url}
@@ -153,14 +177,18 @@ function ExitComparisonPanel({ record }) {
           </div>
         </div>
 
-        {/* Cot 2: Luc RA (EXIT) */}
+        {/* Cot 2: XE RA (EXIT) */}
         <div className="space-y-3 rounded-md border border-slate-200 bg-slate-50 p-3">
           <div className="flex items-center justify-between font-mono text-xs">
-            <span className="font-semibold text-blue-700">LÚC RA (EXIT)</span>
-            <span className="text-slate-500">{formatTimestamp(record.exit_at)}</span>
+            <span className={`font-semibold ${isExit ? "text-blue-700" : "text-slate-400"}`}>
+              XE RA (EXIT)
+            </span>
+            <span className="text-slate-500">
+              {isExit ? formatTimestamp(record.exit_at) : "Chưa ra khỏi bãi"}
+            </span>
           </div>
-          <div className="flex min-h-[220px] items-center justify-center overflow-hidden rounded border border-slate-300 bg-slate-900">
-            {record.exit_raw_url ? (
+          <div className="flex min-h-[220px] items-center justify-center overflow-hidden rounded border border-dashed border-slate-300 bg-slate-100">
+            {isExit && record.exit_raw_url ? (
               <AnnotatedImage
                 src={record.exit_raw_url}
                 alt={`Exit full #${record.id}`}
@@ -169,12 +197,14 @@ function ExitComparisonPanel({ record }) {
                 maxHeightClass="max-h-[240px]"
               />
             ) : (
-              <span className="font-mono text-xs text-slate-400">Không có ảnh lúc ra</span>
+              <span className="px-4 text-center font-mono text-xs text-slate-500">
+                Xe đang gửi trong bãi — chưa có ảnh xe ra
+              </span>
             )}
           </div>
           <div className="flex items-center gap-3">
-            <div className="flex h-20 w-28 shrink-0 items-center justify-center overflow-hidden rounded border border-slate-300 bg-slate-900 p-1">
-              {record.exit_plate_url ? (
+            <div className="flex h-20 w-28 shrink-0 items-center justify-center overflow-hidden rounded border border-slate-200 bg-slate-100 p-1">
+              {isExit && record.exit_plate_url ? (
                 <img
                   src={record.exit_plate_url}
                   alt="Exit plate crop"
@@ -188,41 +218,43 @@ function ExitComparisonPanel({ record }) {
               <div className="text-slate-500">
                 Confidence:{" "}
                 <span className="font-semibold text-blue-600">
-                  {record.exit_confidence !== null
+                  {isExit && record.exit_confidence !== null
                     ? formatConfidence(record.exit_confidence)
                     : "—"}
                 </span>
               </div>
               <div className="text-slate-500">
                 BBox:{" "}
-                {record.exit_bbox
+                {isExit && record.exit_bbox
                   ? `[${record.exit_bbox.x1}, ${record.exit_bbox.y1}, ${record.exit_bbox.x2}, ${record.exit_bbox.y2}]`
                   : "—"}
               </div>
-              <div className="flex gap-2 pt-1">
-                {record.exit_raw_url && (
-                  <a
-                    href={record.exit_raw_url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-blue-700 hover:underline"
-                  >
-                    <ExternalLink className="h-3 w-3" />
-                    Toàn cảnh
-                  </a>
-                )}
-                {record.exit_plate_url && (
-                  <a
-                    href={record.exit_plate_url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-blue-700 hover:underline"
-                  >
-                    <ExternalLink className="h-3 w-3" />
-                    Biển số
-                  </a>
-                )}
-              </div>
+              {isExit && (
+                <div className="flex gap-2 pt-1">
+                  {record.exit_raw_url && (
+                    <a
+                      href={record.exit_raw_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-blue-700 hover:underline"
+                    >
+                      <ExternalLink className="h-3 w-3" />
+                      Toàn cảnh
+                    </a>
+                  )}
+                  {record.exit_plate_url && (
+                    <a
+                      href={record.exit_plate_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-blue-700 hover:underline"
+                    >
+                      <ExternalLink className="h-3 w-3" />
+                      Biển số
+                    </a>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -449,7 +481,7 @@ export function GateMonitor() {
               }`}
             >
               <History className="h-4 w-4 text-emerald-600" />
-              Nhật Ký Xe Vào Bãi (PostgreSQL)
+              Lịch Sử Ra Vào
             </button>
           </div>
 
@@ -524,7 +556,7 @@ export function GateMonitor() {
                     const file = e.dataTransfer.files?.[0];
                     if (file) handleFilePick(file);
                   }}
-                  className="relative flex min-h-[300px] items-center justify-center overflow-hidden rounded-md border border-slate-300 bg-slate-900"
+                  className="relative flex min-h-[300px] items-center justify-center overflow-hidden rounded-md border border-dashed border-slate-300 bg-slate-100"
                 >
                   {currentCamUrl ? (
                     <AnnotatedImage
@@ -538,13 +570,13 @@ export function GateMonitor() {
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="flex flex-col items-center gap-2 p-8 text-center text-slate-300 transition-colors hover:text-white"
+                      className="flex flex-col items-center gap-2 p-8 text-center text-slate-600 transition-colors hover:text-slate-900"
                     >
                       <Upload className="h-8 w-8 text-slate-400" />
                       <span className="text-sm font-medium">
                         Chọn hoặc kéo thả ảnh xe máy vào đây
                       </span>
-                      <span className="font-mono text-xs text-slate-400">
+                      <span className="font-mono text-xs text-slate-500">
                         JPG / PNG / WebP — tối đa 10 MB
                       </span>
                     </button>
@@ -616,7 +648,7 @@ export function GateMonitor() {
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
                     <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-800">
-                      Ảnh Biển Số (MinIO)
+                      Ảnh Biển Số
                     </h2>
                     {activeRecord ? (
                       <span
@@ -637,7 +669,7 @@ export function GateMonitor() {
                   </div>
 
                   <div className="flex flex-col gap-4 rounded-md border border-slate-200 bg-slate-50 p-3 sm:flex-row sm:items-center">
-                    <div className="flex h-32 w-36 shrink-0 items-center justify-center overflow-hidden rounded border border-slate-300 bg-slate-900 p-1.5">
+                    <div className="flex h-32 w-36 shrink-0 items-center justify-center overflow-hidden rounded border border-slate-200 bg-slate-100 p-1.5">
                       {currentPlateUrl ? (
                         <img
                           src={currentPlateUrl}
@@ -645,7 +677,7 @@ export function GateMonitor() {
                           className="h-full w-full object-contain"
                         />
                       ) : (
-                        <p className="text-center font-mono text-[11px] text-slate-400">
+                        <p className="text-center font-mono text-[11px] text-slate-500">
                           Chưa có ảnh
                         </p>
                       )}
@@ -712,125 +744,14 @@ export function GateMonitor() {
             </section>
 
             {/* Khi xe vua EXIT xong: hien luon khu vuc doi chieu du 4 anh ben duoi */}
-            {activeRecord?.status === "EXIT" && <ExitComparisonPanel record={activeRecord} />}
+            {activeRecord?.status === "EXIT" && <RecordDetailPanel record={activeRecord} />}
           </div>
         )}
 
         {/* TAB 2: Nhat Ky Xe Vao/Ra (GET /api/v1/parking/records) */}
         {activeTab === "history" && (
           <div className="space-y-6">
-            {selectedHistory?.status === "EXIT" ? (
-              <ExitComparisonPanel record={selectedHistory} />
-            ) : (
-              <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-                <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-4 shadow-xs lg:col-span-7">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <Camera className="h-4 w-4 text-emerald-600" />
-                      <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-800">
-                        Ảnh Toàn Cảnh (ENTRY)
-                      </h2>
-                    </div>
-                    <span className="font-mono text-xs text-slate-500">
-                      {selectedHistory ? `RECORD #${selectedHistory.id}` : "CHƯA CHỌN LƯỢT XE"}
-                    </span>
-                  </div>
-
-                  <div className="relative flex min-h-[280px] items-center justify-center overflow-hidden rounded-md border border-slate-300 bg-slate-900">
-                    {selectedHistory?.entry_raw_url ? (
-                      <AnnotatedImage
-                        src={selectedHistory.entry_raw_url}
-                        alt={`Full capture #${selectedHistory.id}`}
-                        bbox={selectedHistory.entry_bbox}
-                        label={selectedHistory.plate_number}
-                        maxHeightClass="max-h-[340px]"
-                      />
-                    ) : (
-                      <p className="font-mono text-xs text-slate-400">
-                        Chọn một dòng trong bảng bên dưới để xem ảnh toàn cảnh
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                <div className="flex flex-col justify-between space-y-4 rounded-lg border border-slate-200 bg-white p-4 shadow-xs lg:col-span-5">
-                  <div className="space-y-4">
-                    <div className="flex items-center justify-between">
-                      <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-800">
-                        Ảnh Biển Số (ENTRY)
-                      </h2>
-                      {selectedHistory && (
-                        <span className="rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono text-xs font-semibold text-emerald-700">
-                          ĐANG GỬI
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="flex flex-col gap-4 rounded-md border border-slate-200 bg-slate-50 p-3 sm:flex-row sm:items-center">
-                      <div className="flex h-32 w-36 shrink-0 items-center justify-center overflow-hidden rounded border border-slate-300 bg-slate-900 p-1.5">
-                        {selectedHistory?.entry_plate_url ? (
-                          <img
-                            src={selectedHistory.entry_plate_url}
-                            alt={`Plate #${selectedHistory.id}`}
-                            className="h-full w-full object-contain"
-                          />
-                        ) : (
-                          <p className="text-center font-mono text-[11px] text-slate-400">
-                            Chưa có ảnh
-                          </p>
-                        )}
-                      </div>
-
-                      <div className="flex-1 space-y-3 font-mono">
-                        <div>
-                          <div className="text-[11px] text-slate-500">BIỂN SỐ (OCR)</div>
-                          <div className="mt-0.5 truncate text-2xl font-bold tracking-wider text-slate-900">
-                            {selectedHistory
-                              ? selectedHistory.plate_number || "Không đọc được"
-                              : "—"}
-                          </div>
-                        </div>
-                        <div className="text-xs text-slate-600">
-                          {selectedHistory ? formatTimestamp(selectedHistory.entry_at) : "—"}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="rounded border border-slate-200 bg-slate-50 p-3 font-mono text-xs">
-                      <div className="text-slate-500">TỌA ĐỘ BBOX & ĐỘ TIN CẬY</div>
-                      <div className="mt-1 text-slate-800">
-                        {selectedHistory
-                          ? `conf=${formatConfidence(selectedHistory.entry_confidence)} • [${selectedHistory.entry_bbox.x1}, ${selectedHistory.entry_bbox.y1}, ${selectedHistory.entry_bbox.x2}, ${selectedHistory.entry_bbox.y2}]`
-                          : "—"}
-                      </div>
-                    </div>
-                  </div>
-
-                  {selectedHistory && (
-                    <div className="flex gap-2 border-t border-slate-200 pt-3">
-                      <Button asChild variant="secondary" size="sm" className="flex-1">
-                        <a href={selectedHistory.entry_raw_url} target="_blank" rel="noreferrer">
-                          <ExternalLink className="h-3.5 w-3.5" />
-                          Ảnh gốc
-                        </a>
-                      </Button>
-                      {selectedHistory.entry_plate_url && (
-                        <Button asChild variant="secondary" size="sm" className="flex-1">
-                          <a
-                            href={selectedHistory.entry_plate_url}
-                            target="_blank"
-                            rel="noreferrer"
-                          >
-                            <ExternalLink className="h-3.5 w-3.5" />
-                            Ảnh biển số
-                          </a>
-                        </Button>
-                      )}
-                    </div>
-                  )}
-                </div>
-              </section>
-            )}
+            <RecordDetailPanel record={selectedHistory} />
 
             {/* Bang lich su + bo loc */}
             <section className="rounded-lg border border-slate-200 bg-white p-4 shadow-xs">
@@ -838,7 +759,7 @@ export function GateMonitor() {
                 <div className="flex items-center gap-2">
                   <History className="h-4 w-4 text-emerald-600" />
                   <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-800">
-                    Nhật Ký Xe Vào/Ra (PostgreSQL)
+                    Lịch Sử Ra Vào
                   </h2>
                   <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-xs text-slate-600">
                     {records.length} lượt
