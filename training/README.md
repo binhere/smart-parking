@@ -1,38 +1,51 @@
-# Motorcycle License Plate Detection
+# Training & AI Pipeline — Motorcycle License Plate Recognition
 
-Pipeline chuyển đổi dataset **GreenParking** (biển số xe máy / tay ga / 2 bánh) sang định dạng **Ultralytics YOLO** và fine-tune mô hình **YOLO26n** (kích thước nhỏ nhất).
+Pipeline chuyển đổi dataset **GreenParking** (biển số xe máy / tay ga / 2 bánh) sang định dạng **Ultralytics YOLO**, huấn luyện & xuất mô hình **YOLO26n ONNX** trên Kaggle GPU, và kiểm thử end-to-end **Detect + OCR (PaddleOCR PP-OCRv6_tiny)** trên CPU trước khi đưa vào Docker backend.
+
+---
 
 ## 1. Cấu trúc thư mục
 
 ```text
-AI_CICD/
-├── data/
-│   ├── GreenParking/           # Dataset gốc (1.748 ảnh 472x303 + location.txt)
-│   └── GreenParking_YOLO/      # Dataset sau khi convert sang YOLO format
+smart-parking/
+├── data/                                # (Gitignored) Dữ liệu huấn luyện
+│   ├── GreenParking/                    # Dataset gốc (1.748 ảnh 472x303 + location.txt)
+│   └── GreenParking_YOLO/               # Dataset sau khi convert sang YOLO format
 │       ├── data.yaml
 │       ├── images/{train,val,test}/
 │       └── labels/{train,val,test}/
+├── models/                              # (Gitignored) Weights runtime cho Backend & Notebook test
+│   ├── detector/
+│   │   ├── best.onnx                    # YOLO26n ONNX (nms=True, output [1, 300, 6])
+│   │   └── best.pt                      # PyTorch checkpoint tải về từ Kaggle
+│   └── ocr/
+│       ├── PP-OCRv6_tiny_det_onnx/      # PaddleOCR text detection (ONNX)
+│       └── PP-OCRv6_tiny_rec_onnx/      # PaddleOCR text recognition (ONNX)
 └── training/
-    ├── convert_to_yolo.py      # Script chuyển đổi nhãn & chia train/val/test
-    ├── finetune.py             # Script huấn luyện & đánh giá YOLO26n
+    ├── convert_to_yolo.py               # 1. Chuyển đổi nhãn & chia train/val/test
+    ├── train_and_export.ipynb           # 2. Fine-tune YOLO26n trên Kaggle & export ONNX
+    ├── test_detect_ocr_onnx.ipynb       # 3. Kiểm thử Detect + OCR trên CPU bằng ONNX Runtime
+    ├── requirements.txt                 # Thư viện Python cho môi trường training/test local
     └── README.md
 ```
 
-## 2. Cài đặt môi trường
+---
 
-Yêu cầu Python 3.10+ và bản `ultralytics` mới nhất hỗ trợ **YOLO26**:
+## 2. Cài đặt môi trường (chỉ dùng cho script local)
 
-```bash
-pip install -U ultralytics pillow
+Máy local chỉ cần Python 3.10+ (CPU) để chạy `convert_to_yolo.py` và `test_detect_ocr_onnx.ipynb`:
+
+```powershell
+pip install -r training/requirements.txt
 ```
 
-*(Nếu train trên máy có GPU NVIDIA, hãy cài PyTorch bản hỗ trợ CUDA. Nếu không có GPU, có thể chạy trên Google Colab với T4 GPU theo mục 5.)*
+*(Bước huấn luyện YOLO26n chạy trực tiếp trên **Kaggle Notebook** — không cần Conda hay GPU local; cell đầu của `train_and_export.ipynb` đã tự cài `!pip install -q -U ultralytics`.)*
 
 ---
 
-## 3. Bước 1 — Chuyển đổi dataset sang YOLO format
+## 3. Bước 1 — Chuyển đổi dataset sang YOLO format (`convert_to_yolo.py`)
 
-File nhãn gốc `GreenParking/location.txt` có định dạng:
+File nhãn gốc `data/GreenParking/location.txt` có định dạng:
 
 ```text
 <image_name> <num_boxes> <x1> <y1> <w1> <h1> [<x2> <y2> <w2> <h2> ...]
@@ -40,7 +53,7 @@ File nhãn gốc `GreenParking/location.txt` có định dạng:
 
 ### Lệnh chạy
 
-```bash
+```powershell
 python training/convert_to_yolo.py --train-ratio 0.7 --val-ratio 0.15 --test-ratio 0.15 --seed 42 --overwrite
 ```
 
@@ -48,6 +61,8 @@ Kết quả chia với `1.748` ảnh:
 - `train`: `1.224` ảnh (70.0%)
 - `val`: `262` ảnh (15.0%)
 - `test`: `262` ảnh (15.0%)
+
+*(File `data.yaml` sinh ra không ghi cứng `path:` tuyệt đối để đảm bảo chạy được trên cả Windows, Kaggle và Linux.)*
 
 ### Các tham số chính của `convert_to_yolo.py`
 
@@ -66,73 +81,41 @@ Kết quả chia với `1.748` ảnh:
 
 ---
 
-## 4. Bước 2 — Fine-tune YOLO26n
+## 4. Bước 2 — Fine-tune YOLO26n & Export ONNX trên Kaggle (`train_and_export.ipynb`)
 
-Script `finetune.py` tải pretrained weights `yolo26n.pt`, áp dụng cấu hình augmentation tối ưu cho nhận diện biển số xe máy và tự động đánh giá trên tập `test` (khi bật `--eval-test`).
+1. Nén thư mục `data/GreenParking_YOLO` thành `GreenParking_YOLO.zip`, upload lên **Kaggle Dataset** và gắn vào notebook `train_and_export.ipynb`.
+2. Kiểm tra đường dẫn `ORIG_DATA_YAML` ở cell cấu hình (mặc định `/kaggle/input/greenparking-yolo/data.yaml`) cho khớp với dataset của bạn rồi chạy lần lượt các cell.
 
-### Lệnh chạy
-
-```bash
-python training/finetune.py --data data/GreenParking_YOLO/data.yaml --epochs 100 --imgsz 480 --batch 16 --seed 42 --eval-test
-```
-
-### Các tham số chính của `finetune.py`
-
-| Tham số | Mặc định | Mô tả |
-|---|---|---|
-| `--data` | `data/GreenParking_YOLO/data.yaml` | Đường dẫn tới file `data.yaml` |
-| `--model` | `yolo26n.pt` | Pretrained model YOLO26 (mặc định bản nhỏ nhất `n`) |
-| `--epochs` | `100` | Số epoch huấn luyện |
-| `--imgsz` | `480` | Kích thước ảnh đầu vào (phù hợp với ảnh gốc `472×303`) |
-| `--batch` | `16` | Batch size (`-1` để dùng AutoBatch trên GPU) |
-| `--device` | Tự động | `'0'` nếu có GPU CUDA, ngược lại `'cpu'` |
-| `--workers` | `4` | Số luồng DataLoader (nên dùng `2` trên Colab) |
-| `--patience` | `10` | Early stopping nếu val metric không cải thiện |
-| `--seed` | `42` | Seed cố định để tái lập kết quả |
-| `--project` | `runs/detect` | Thư mục lưu kết quả train |
-| `--name` | `yolo26n_license_plate` | Tên thư mục con của lần chạy |
-| `--eval-test` | `False` | Tự động chạy `val(split="test")` bằng `best.pt` sau khi train xong |
-
-### Cấu hình Augmentation áp dụng
+### Cấu hình huấn luyện & Augmentation trong notebook
+- **Model & siêu tham số**: `yolo26n.pt`, `epochs=100`, `imgsz=480` (phù hợp ảnh gốc `472×303`), `batch=64`, `patience=10`, `seed=42`, `deterministic=True`.
 - **Ánh sáng & màu sắc**: `hsv_h=0.015`, `hsv_s=0.4`, `hsv_v=0.4` (xử lý đèn pha, bóng râm, thiếu sáng trong bãi xe).
 - **Hình học nhẹ**: `degrees=10.0`, `translate=0.1`, `scale=0.35`, `shear=2.0`, `perspective=0.0005`.
 - **Không lật ảnh**: `flipud=0.0`, `fliplr=0.0` (biển số không lộn ngược hoặc lật gương).
-- **Mosaic & che khuất**: `mosaic=0.8`, `close_mosaic=10`, `erasing=0.1`, `mixup=0.0`.
+- **Mosaic & che khuất**: `mosaic=0.8`, `close_mosaic=10`, `erasing=0.1`, `mixup=0.0`, `copy_paste=0.0`.
 
-### Kết quả đầu ra
-Sau khi train hoàn tất, weights và biểu đồ đánh giá được lưu tại:
+### Xuất mô hình ONNX & Tải về máy
+Các cell cuối tự động đánh giá trên tập `test` (`split="test"`), hiển thị biểu đồ `results.png`, xuất ONNX với `nms=True` và `simplify=True`, rồi chép 2 file ra `/kaggle/working/`:
+- `/kaggle/working/best.pt`
+- `/kaggle/working/best.onnx` *(input `[1, 3, 480, 480]`, output `[1, 300, 6]` dạng `[x1, y1, x2, y2, conf, cls]`)*
 
-```text
-runs/detect/yolo26n_license_plate/
-├── weights/
-│   ├── best.pt      # Model tốt nhất theo val mAP
-│   └── last.pt      # Model ở epoch cuối
-└── results.png      # Biểu đồ loss và mAP
-```
+Tải 2 file này về và đặt vào thư mục `models/detector/` của dự án.
 
 ---
 
-## 5. Chạy nhanh trên Google Colab (T4 GPU)
+## 5. Bước 3 — Kiểm thử Detect + OCR trên CPU (`test_detect_ocr_onnx.ipynb`)
 
-1. Upload `GreenParking.zip`, `convert_to_yolo.py`, `finetune.py` lên Google Drive (ví dụ `MyDrive/AI_CICD/`).
-2. Chọn **Runtime → Change runtime type → T4 GPU** và chạy:
+Notebook `training/test_detect_ocr_onnx.ipynb` mô phỏng đúng pipeline AI chạy trong Backend trước khi đóng gói Docker:
+1. Nạp `models/detector/best.onnx` bằng `onnxruntime` để phát hiện và cắt (crop) vùng biển số.
+2. Nạp **PaddleOCR `PP-OCRv6_tiny`** (`engine="onnxruntime"`) để đọc biển số xe máy 2 dòng và chuẩn hóa chuỗi (ví dụ `59-E1 215.00` → `59E121500`).
+3. Để Docker backend khởi động offline (không phải tải model từ mạng khi bật container), copy 2 thư mục model từ cache `~/.paddlex/official_models/` vào:
+   - `models/ocr/PP-OCRv6_tiny_det_onnx/`
+   - `models/ocr/PP-OCRv6_tiny_rec_onnx/`
 
-```python
-!pip install -q -U ultralytics
+---
 
-from google.colab import drive
-drive.mount('/content/drive')
+## 6. Nguồn Dataset
 
-!unzip -q /content/drive/MyDrive/AI_CICD/GreenParking.zip -d /content/
+Dataset **GreenParking** (biển số xe máy Việt Nam) được sử dụng trong dự án này được tải từ cộng đồng **Thị Giác Máy Tính**:
 
-!python /content/drive/MyDrive/AI_CICD/convert_to_yolo.py \
-  --input-dir /content/GreenParking \
-  --output-dir /content/GreenParking_YOLO \
-  --train-ratio 0.7 --val-ratio 0.15 --test-ratio 0.15 \
-  --seed 42 --overwrite
-
-!python /content/drive/MyDrive/AI_CICD/finetune.py \
-  --data /content/GreenParking_YOLO/data.yaml \
-  --project /content/drive/MyDrive/AI_CICD/runs \
-  --epochs 100 --imgsz 480 --batch 64 --workers 2 --seed 42 --eval-test
-```
+- **Link tải trực tiếp (GitHub):** https://github.com/thigiacmaytinh/DataThiGiacMayTinh/blob/main/GreenParking.zip
+- **Trang tổng hợp tài nguyên:** https://thigiacmaytinh.com/tai-nguyen-xu-ly-anh/tong-hop-data-xu-ly-anh/
